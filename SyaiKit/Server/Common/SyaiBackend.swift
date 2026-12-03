@@ -143,13 +143,21 @@ public struct SyaiBackend: Sendable {
     /// Backend template. `credentials` is a placeholder; real sessions are swapped in
     /// via `withCredentials(_:)`. The fallback `deviceId` is the persisted per-install id
     /// (`SyaiKeychain.loadOrCreateInstallDeviceId`); a fresh random id per launch would evict sessions.
+    // Temporary RU-only bench build. The global template is the upstream default;
+    // this fork hardcodes the RU tenant so an RU account can be tested end to end.
     public static let syaiTemplate = SyaiBackend(
-        baseURL: URL(string: "https://api.syai.com")!,
+        baseURL: URL(string: "https://ru.syai.com")!,
         pathPrefix: "cgm/security/app/server",
         productModel: "X1",
         credentials: .placeholder,
         appName: "Syai Tag",
-        deviceId: SyaiKeychain.loadOrCreateInstallDeviceId()
+        deviceId: SyaiKeychain.loadOrCreateInstallDeviceId(),
+        packageName: "com.syai.tag.ru",
+        language: "ru",
+        country: "RU",
+        region: "RU",
+        timeZoneName: "MSK",
+        timeZoneOffsetSeconds: "10800"
     )
 
     public var isConfigured: Bool { credentials.isConfigured }

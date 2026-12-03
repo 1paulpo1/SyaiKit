@@ -209,7 +209,7 @@ public extension SyaiEnvelopedClient {
     /// (`cgm/security/app/server`), so it uses an absolute URL; routing through `envelopedPOST(path:)`
     /// would wrongly prepend the app/server prefix and 404.
     private static let uploadGlucoseURL = URL(
-        string: "https://api.syai.com/cgm/security/data/collect/collect/glucose/v2"
+        string: "https://ru.syai.com/cgm/security/data/collect/collect/glucose/v2"
     )!
 
     func uploadGlucose(_ body: [String: Any]) async throws -> String {

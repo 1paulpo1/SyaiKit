@@ -289,7 +289,7 @@ final class SyaiEnvelopedClientTests: XCTestCase {
         }
         // Values must match the real app, not the host platform.
         XCTAssertEqual(headers["ua"], "ios", "the app is iOS; 'android' would give us away")
-        XCTAssertEqual(headers["packageName"], "com.syai.tag")
+        XCTAssertEqual(headers["packageName"], "com.syai.tag.ru")
         // deviceModel must be a real handset identifier ("iPhone15,2"-style), never the
         // simulator's host arch — those never appear on a real iPhone and would
         // fingerprint a live run. On the simulator deviceHardwareModel resolves
@@ -302,6 +302,32 @@ final class SyaiEnvelopedClientTests: XCTestCase {
                 "deviceModel leaked the host/simulator arch (\(deviceModel))"
             )
         }
+    }
+
+    /// The glucose upload uses an absolute URL, so it does not inherit the
+    /// backend template's base URL. The temporary RU bench build must send it
+    /// to the RU host as well.
+    func testGlucoseUploadUsesRUHost() async throws {
+        let handshake = handshakeResponse()
+        StubURLProtocol.handler = { request, _ in
+            if request.url!.path.hasSuffix("security/exchangeKey") { return (200, handshake) }
+            return (200, Data(#"{"code":"OK"}"#.utf8))
+        }
+
+        let client = SyaiEnvelopedClient(
+            backend: backend(credentials: SyaiCredentials(
+                refreshToken: jwt(sub: "cust-5", expiresIn: 86400),
+                accessToken: jwt(sub: "cust-5", expiresIn: 1200)
+            )),
+            urlSession: makeStubbedSession()
+        )
+
+        _ = try await client.uploadGlucose([:])
+
+        let sent = try XCTUnwrap(StubURLProtocol.requests.last(where: {
+            $0.request.url!.path.hasSuffix("glucose/v2")
+        }))
+        XCTAssertEqual(sent.request.url?.host, "ru.syai.com")
     }
 
     /// `productModel` rides only `validateDeviceByMacV3`, `cgmAuth/verify` and `authInfo`, so it is opt-in.

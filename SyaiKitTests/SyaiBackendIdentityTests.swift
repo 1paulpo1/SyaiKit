@@ -47,4 +47,17 @@ final class SyaiBackendIdentityTests: XCTestCase {
     func testTemplateDeviceModelMatchesHardwareModel() {
         XCTAssertEqual(SyaiBackend.syaiTemplate.deviceModel, SyaiBackend.deviceHardwareModel)
     }
+
+    /// Temporary RU-only bench build: the template must send the identity that
+    /// succeeded in the isolated RU login probe.
+    func testTemplateUsesRUProfileForBenchBuild() {
+        let template = SyaiBackend.syaiTemplate
+        XCTAssertEqual(template.baseURL.absoluteString, "https://ru.syai.com")
+        XCTAssertEqual(template.packageName, "com.syai.tag.ru")
+        XCTAssertEqual(template.language, "ru")
+        XCTAssertEqual(template.country, "RU")
+        XCTAssertEqual(template.region, "RU")
+        XCTAssertEqual(template.timeZoneName, "MSK")
+        XCTAssertEqual(template.timeZoneOffsetSeconds, "10800")
+    }
 }
