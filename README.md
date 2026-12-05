@@ -14,6 +14,11 @@ Trio/Loop CGM Driver for Syai Ultra.
 > firmware/device version shown in the official Syai app so it can be looked
 > into.
 
+> Bench fork: V1.5 (`V1.5.SH2446.1`) was bench-compared with the official
+> readings on 2026-12-04 and is now forwarded. Set
+> `SyaiV15Experimental.forwardingEnabled` back to `false` for a read-only
+> comparison run; the layout is ported from JugglucoNG.
+
 ## Account required
 
 Syai sensors are read through your own Syai account, the same one you'd use
