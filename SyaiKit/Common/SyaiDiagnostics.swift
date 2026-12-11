@@ -11,13 +11,13 @@ import Foundation
 public enum SyaiDiagnostics {
     private static let verboseKey = "SyaiDiagnostics.verboseBLELogging"
 
-    /// Opt-in extra chatter on top of what is always logged: the per-minute
-    /// glucose notify ciphertext and full (redacted) server request/response
-    /// bodies. Decoded frames, all other GATT traffic, the auth handshake and
-    /// server status lines are logged regardless, so bug reports carry what's
-    /// needed without this.
+    /// Extra chatter on top of what is always logged: the per-minute glucose
+    /// notify ciphertext and full (redacted) server request/response bodies.
+    /// Defaults on for the V1.5 bench capture; set it to false to quiet the log.
+    /// Decoded frames, all other GATT traffic, the auth handshake and server
+    /// status lines are logged regardless.
     public static var verboseBLELogging: Bool {
-        get { UserDefaults.standard.object(forKey: verboseKey) as? Bool ?? false }
+        get { UserDefaults.standard.object(forKey: verboseKey) as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: verboseKey) }
     }
 

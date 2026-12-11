@@ -51,6 +51,12 @@ public enum SyaiFrameParser {
         return "V1.5"
     }
 
+    /// Whether the firmware accepts a coefficient write at activation. The
+    /// vendor's V1.5 profile says no, and the official app skips the write there.
+    public static func acceptsCoefficientWrite(parseVersion: String) -> Bool {
+        parseVersion != "V1.5"
+    }
+
     /// Whether this parse version's byte-windows are hardware-verified.
     public static func isVerified(parseVersion: String) -> Bool {
         parseVersion == "V1.7" || parseVersion == "V1.6"
@@ -184,7 +190,7 @@ public struct SyaiV16FrameParsing: SyaiFrameParsing {
 ///
 ///   - `V0 = current`     = `LE16(d[4:6])`
 ///   - `V2 = runSec`      = `(d[1] << 16) | (d[3] << 8) | d[2]`
-///   - `V1 = temperature` = `LE16(d[6:8]) / 100.0`
+///   - `V1 = temperature` = `Int16 LE(d[6:8]) / 100.0`
 ///
 /// `d[0]` is voltage and isn't consumed by the glucose formula. This is a
 /// different 8-byte layout from V1.6, so it must not fall through to that
@@ -209,7 +215,7 @@ public struct SyaiV15FrameParsing: SyaiFrameParsing {
         let b = [UInt8](d.prefix(8))
         let runtime = UInt32(b[1]) << 16 | UInt32(b[3]) << 8 | UInt32(b[2])
         let current = UInt32(b[4]) | UInt32(b[5]) << 8
-        let temp = UInt32(b[6]) | UInt32(b[7]) << 8
+        let temp = Int16(bitPattern: UInt16(b[6]) | UInt16(b[7]) << 8)
         return SyaiGlucoseDecoder.RawChannels(
             v0: Double(current), v1: Double(temp) / 100.0, v2: Double(runtime)
         )

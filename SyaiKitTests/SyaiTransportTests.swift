@@ -167,6 +167,19 @@ final class SyaiTransportTests: XCTestCase {
         XCTAssertEqual(raw.v2, 3_600)
     }
 
+    /// V1.5's temperature window is signed: 0xFFFF is -0.01 °C, not 655.35.
+    func testV15TemperatureIsSigned() throws {
+        let framed = Data([
+            0x00, 0x00, 0x05, 0x00, // [00 00] ‖ index 5 LE
+            0x1F, 0x00, 0x10, 0x0E, // voltage 31, runtime 3600
+            0x39, 0x30, 0xFF, 0xFF, // current 12345, temperature -0.01
+        ])
+        let raw = try SyaiV15FrameParsing().rawChannels(
+            fromFramedRecord: framed, parseVersion: "V1.5"
+        )
+        XCTAssertEqual(raw.v1, -0.01, accuracy: 1e-9)
+    }
+
     func testV15ShortRecordIsRejected() {
         XCTAssertThrowsError(
             try SyaiV15FrameParsing().rawChannels(
@@ -372,9 +385,9 @@ final class SyaiTransportTests: XCTestCase {
         XCTAssertEqual(SyaiDiagnostics.hex(Data()), "")
     }
 
-    /// Verbose BLE logging is opt-in in every build. Restores the key afterwards —
-    /// it's process-wide UserDefaults.
-    func testDiagnosticsGates() {
+    /// Verbose BLE logging defaults on for the V1.5 bench capture. Restores the
+    /// key afterwards — it's process-wide UserDefaults.
+    func testDiagnosticsDefaultsToVerboseForBenchCapture() {
         let defaults = UserDefaults.standard
         let verboseKey = "SyaiDiagnostics.verboseBLELogging"
         let priorVerbose = defaults.object(forKey: verboseKey)
@@ -384,6 +397,6 @@ final class SyaiTransportTests: XCTestCase {
         }
 
         defaults.removeObject(forKey: verboseKey)
-        XCTAssertFalse(SyaiDiagnostics.verboseBLELogging, "extra BLE/wire chatter is opt-in")
+        XCTAssertTrue(SyaiDiagnostics.verboseBLELogging, "bench capture needs the extra BLE/wire chatter")
     }
 }
