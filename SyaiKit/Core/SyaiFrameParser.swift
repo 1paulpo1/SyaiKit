@@ -8,9 +8,23 @@
 
 import Foundation
 
-/// Lifts a decrypted record into the raw channels `V0..V2`. Only V1.6 and V1.7 have
-/// hardware-verified byte-windows; every other version throws so a plausible-but-wrong
-/// glucose never reaches the loop.
+/// Bench gate for the V1.5 family. `decodingEnabled` lets the sensor connect
+/// and decode; `forwardingEnabled` was enabled after the 2026-12-04 comparison
+/// with the official readings. `isVerified` remains reserved for the broader
+/// V1.6/V1.7 layouts, and this flag can be flipped back for a read-only run.
+public enum SyaiV15Experimental {
+    public static let decodingEnabled = true
+    public static let forwardingEnabled = true
+
+    public static func shouldForward(parseVersion: String) -> Bool {
+        parseVersion != "V1.5" || forwardingEnabled
+    }
+}
+
+/// Lifts a decrypted record into the raw channels `V0..V2`. V1.6 and V1.7 have
+/// hardware-verified byte-windows; V1.5 is a bench-validated experimental
+/// decode and now uses the same forwarding path. Every other version throws so
+/// a plausible-but-wrong glucose never reaches the loop.
 public enum SyaiFrameParser {
     public enum ParseError: Error, CustomStringConvertible {
         /// This parse version's byte-windows aren't hardware-verified,
@@ -37,10 +51,34 @@ public enum SyaiFrameParser {
         return "V1.5"
     }
 
-    /// Whether readings from this parse version can be decoded at all.
+    /// Whether this parse version's byte-windows are hardware-verified.
     public static func isVerified(parseVersion: String) -> Bool {
         parseVersion == "V1.7" || parseVersion == "V1.6"
     }
+
+    /// Whether this build can attempt a decode. V1.5 is supported only while
+    /// the experimental flag is on and is still not "verified".
+    public static func isSupported(parseVersion: String) -> Bool {
+        isVerified(parseVersion: parseVersion)
+            || (parseVersion == "V1.5" && SyaiV15Experimental.decodingEnabled)
+    }
+
+    /// Connection/adoption gate. `parseVersion` maps unknown firmware to V1.5,
+    /// so require V1.5 to be explicit in the firmware string; unknown or newer
+    /// firmware must still be refused even though V1.5 decoding is enabled.
+    public static func isSupported(deviceVersion version: String) -> Bool {
+        let parse = parseVersion(forDeviceVersion: version)
+        guard isSupported(parseVersion: parse) else { return false }
+        return parse != "V1.5" || version.contains("V1.5")
+    }
+
+    /// Production decode chain: verified versions first, then the experimental
+    /// V1.5 parser, then the hard "not verified" seam.
+    public static let defaultFrameParsing: SyaiFrameParsing = SyaiV17FrameParsing(
+        fallback: SyaiV16FrameParsing(
+            fallback: SyaiV15FrameParsing()
+        )
+    )
 
     public static func rawChannels(
         from frame: SyaiDecryptedFrame,
@@ -137,6 +175,43 @@ public struct SyaiV16FrameParsing: SyaiFrameParsing {
         let temp = timeAndTemp >> 22
         return SyaiGlucoseDecoder.RawChannels(
             v0: Double(current), v1: Double(temp) / 10.0, v2: Double(runSec)
+        )
+    }
+}
+
+/// V1.5 framed record: `[00 00] ‖ index(2 LE) ‖ d(8)`. Windows over `d`,
+/// ported from JugglucoNG's confirmed V1.5 parser:
+///
+///   - `V0 = current`     = `LE16(d[4:6])`
+///   - `V2 = runSec`      = `(d[1] << 16) | (d[3] << 8) | d[2]`
+///   - `V1 = temperature` = `LE16(d[6:8]) / 100.0`
+///
+/// `d[0]` is voltage and isn't consumed by the glucose formula. This is a
+/// different 8-byte layout from V1.6, so it must not fall through to that
+/// parser.
+///
+/// Other parse versions delegate to `fallback`.
+public struct SyaiV15FrameParsing: SyaiFrameParsing {
+    private let fallback: SyaiFrameParsing
+    public init(fallback: SyaiFrameParsing = SyaiUnverifiedFrameParsing()) {
+        self.fallback = fallback
+    }
+
+    public func rawChannels(
+        fromFramedRecord record: Data,
+        parseVersion: String
+    ) throws -> SyaiGlucoseDecoder.RawChannels {
+        guard parseVersion == "V1.5" else {
+            return try fallback.rawChannels(fromFramedRecord: record, parseVersion: parseVersion)
+        }
+        let d = record.dropFirst(4) // strip `[00 00] ‖ index(2 LE)`: the 8-byte record `d`
+        guard d.count >= 8 else { throw SyaiFrameParser.ParseError.shortRecord(record.count) }
+        let b = [UInt8](d.prefix(8))
+        let runtime = UInt32(b[1]) << 16 | UInt32(b[3]) << 8 | UInt32(b[2])
+        let current = UInt32(b[4]) | UInt32(b[5]) << 8
+        let temp = UInt32(b[6]) | UInt32(b[7]) << 8
+        return SyaiGlucoseDecoder.RawChannels(
+            v0: Double(current), v1: Double(temp) / 100.0, v2: Double(runtime)
         )
     }
 }

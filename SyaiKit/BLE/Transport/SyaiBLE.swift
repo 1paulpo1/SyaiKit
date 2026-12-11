@@ -20,7 +20,7 @@ public final class SyaiBLE: @unchecked Sendable {
     private let aes = AESECB()
 
     public init(
-        frameParsing: SyaiFrameParsing = SyaiV17FrameParsing(fallback: SyaiV16FrameParsing()),
+        frameParsing: SyaiFrameParsing = SyaiFrameParser.defaultFrameParsing,
         overrideMAC: String? = nil,
         discoveryScanTimeout: TimeInterval = 30,
         scanTimeout: TimeInterval = 20,
@@ -100,7 +100,7 @@ public final class SyaiBLE: @unchecked Sendable {
         defer { peripheral.disconnect() }
 
         let firmware = await readFirmware(peripheral)
-        try refuseUnverifiedFirmware(peripheral: peripheral, firmwareVersion: firmware.version, parseVersion: firmware.parseVersion)
+        try refuseUnverifiedFirmware(peripheral: peripheral, firmwareVersion: firmware.version)
 
         let authDev: Data
         let authFlag: Data
@@ -229,14 +229,12 @@ public final class SyaiBLE: @unchecked Sendable {
     /// Drops the link to a sensor whose readings can't be decoded, before
     /// anything is written to it.
     private func refuseUnverifiedFirmware(_ link: AuthedLink) throws {
-        try refuseUnverifiedFirmware(
-            peripheral: link.peripheral, firmwareVersion: link.firmwareVersion, parseVersion: link.parseVersion
-        )
+        try refuseUnverifiedFirmware(peripheral: link.peripheral, firmwareVersion: link.firmwareVersion)
     }
 
-    private func refuseUnverifiedFirmware(peripheral: SyaiBLEPeripheral, firmwareVersion: String, parseVersion: String) throws {
-        guard !SyaiFrameParser.isVerified(parseVersion: parseVersion) else { return }
-        logger.error("refusing sensor: firmware \"\(firmwareVersion)\" has no verified glucose decode")
+    private func refuseUnverifiedFirmware(peripheral: SyaiBLEPeripheral, firmwareVersion: String) throws {
+        guard !SyaiFrameParser.isSupported(deviceVersion: firmwareVersion) else { return }
+        logger.error("refusing sensor: firmware \"\(firmwareVersion)\" has no supported glucose decode")
         peripheral.disconnect()
         throw SyaiPairingService.Failure.unsupportedFirmware(firmwareVersion)
     }
