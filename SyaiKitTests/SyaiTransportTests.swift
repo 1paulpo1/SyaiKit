@@ -306,10 +306,10 @@ final class SyaiTransportTests: XCTestCase {
         XCTAssertEqual(v17Raw.v2, 3_600)
     }
 
-    /// V1.5 was bench-compared with the official readings on 2026-12-04,
-    /// so it now forwards like the verified layouts.
-    func testV15ExperimentalForwards() {
-        XCTAssertTrue(SyaiV15Experimental.shouldForward(parseVersion: "V1.5"))
+    /// V1.5 stays read-only until the fresh-sensor comparison with the official
+    /// readings; the verified V1.6/V1.7 layouts still forward.
+    func testV15ExperimentalIsReadOnlyUntilVerified() {
+        XCTAssertFalse(SyaiV15Experimental.shouldForward(parseVersion: "V1.5"))
         XCTAssertTrue(SyaiV15Experimental.shouldForward(parseVersion: "V1.6"))
         XCTAssertTrue(SyaiV15Experimental.shouldForward(parseVersion: "V1.7"))
     }

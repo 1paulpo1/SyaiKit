@@ -317,9 +317,9 @@ public final class SyaiSensorMonitor: @unchecked Sendable {
                     + " base=\(Int(output.rawGlucoseMgDL)) adj=\(Int(output.adjustedGlucoseMgDL))"
                     + (readonly ? " mode=readonly" : "")
             )
-            // The V1.5 layout was bench-compared with the official readings on
-            // 2026-12-04. The flag still provides a one-line rollback to the
-            // read-only comparison mode if the layout ever needs rechecking.
+            // V1.5 stays read-only until the fresh-sensor comparison with the
+            // official readings confirms the layout; the log line above still
+            // carries every field that comparison needs.
             guard !readonly else { return }
             let (trend, rate) = deriveTrend(frame: frame, valueMgDL: output.adjustedGlucoseMgDL, elapsedSeconds: raw.v2)
             let sample = GlucoseSample(

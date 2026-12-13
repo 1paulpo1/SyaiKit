@@ -9,12 +9,12 @@
 import Foundation
 
 /// Bench gate for the V1.5 family. `decodingEnabled` lets the sensor connect
-/// and decode; `forwardingEnabled` was enabled after the 2026-12-04 comparison
-/// with the official readings. `isVerified` remains reserved for the broader
-/// V1.6/V1.7 layouts, and this flag can be flipped back for a read-only run.
+/// and decode; `forwardingEnabled` stays off until the fresh-sensor comparison
+/// with the official readings confirms the layout. `isVerified` remains
+/// reserved for the broader V1.6/V1.7 layouts.
 public enum SyaiV15Experimental {
     public static let decodingEnabled = true
-    public static let forwardingEnabled = true
+    public static let forwardingEnabled = false
 
     public static func shouldForward(parseVersion: String) -> Bool {
         parseVersion != "V1.5" || forwardingEnabled
@@ -23,8 +23,8 @@ public enum SyaiV15Experimental {
 
 /// Lifts a decrypted record into the raw channels `V0..V2`. V1.6 and V1.7 have
 /// hardware-verified byte-windows; V1.5 is a bench-validated experimental
-/// decode and now uses the same forwarding path. Every other version throws so
-/// a plausible-but-wrong glucose never reaches the loop.
+/// decode and stays read-only until the fresh-sensor comparison. Every other
+/// version throws so a plausible-but-wrong glucose never reaches the loop.
 public enum SyaiFrameParser {
     public enum ParseError: Error, CustomStringConvertible {
         /// This parse version's byte-windows aren't hardware-verified,
