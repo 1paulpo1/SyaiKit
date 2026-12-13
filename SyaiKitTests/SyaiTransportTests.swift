@@ -382,4 +382,19 @@ final class SyaiTransportTests: XCTestCase {
         XCTAssertEqual(SyaiDiagnostics.hex(Data([0x08, 0x19, 0x1A, 0x04, 0x06])), "08191a0406")
         XCTAssertEqual(SyaiDiagnostics.hex(Data()), "")
     }
+
+    /// Verbose BLE logging is opt-in in every build. Restores the key afterwards —
+    /// it's process-wide UserDefaults.
+    func testDiagnosticsGates() {
+        let defaults = UserDefaults.standard
+        let verboseKey = "SyaiDiagnostics.verboseBLELogging"
+        let priorVerbose = defaults.object(forKey: verboseKey)
+        defer {
+            if let priorVerbose { defaults.set(priorVerbose, forKey: verboseKey) }
+            else { defaults.removeObject(forKey: verboseKey) }
+        }
+
+        defaults.removeObject(forKey: verboseKey)
+        XCTAssertFalse(SyaiDiagnostics.verboseBLELogging, "extra BLE/wire chatter is opt-in")
+    }
 }
