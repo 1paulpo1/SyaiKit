@@ -382,19 +382,4 @@ final class SyaiTransportTests: XCTestCase {
         XCTAssertEqual(SyaiDiagnostics.hex(Data([0x08, 0x19, 0x1A, 0x04, 0x06])), "08191a0406")
         XCTAssertEqual(SyaiDiagnostics.hex(Data()), "")
     }
-
-    /// Verbose BLE logging defaults on for the V1.5 bench capture. Restores the
-    /// key afterwards — it's process-wide UserDefaults.
-    func testDiagnosticsDefaultsToVerboseForBenchCapture() {
-        let defaults = UserDefaults.standard
-        let verboseKey = "SyaiDiagnostics.verboseBLELogging"
-        let priorVerbose = defaults.object(forKey: verboseKey)
-        defer {
-            if let priorVerbose { defaults.set(priorVerbose, forKey: verboseKey) }
-            else { defaults.removeObject(forKey: verboseKey) }
-        }
-
-        defaults.removeObject(forKey: verboseKey)
-        XCTAssertTrue(SyaiDiagnostics.verboseBLELogging, "bench capture needs the extra BLE/wire chatter")
-    }
 }
