@@ -8,13 +8,12 @@
 
 import Foundation
 
-/// Bench gate for the V1.5 family. `decodingEnabled` lets the sensor connect
-/// and decode; `forwardingEnabled` stays off until the fresh-sensor comparison
-/// with the official readings confirms the layout. `isVerified` remains
-/// reserved for the broader V1.6/V1.7 layouts.
+/// Bench gate for the V1.5 family. The fresh-sensor comparison with the
+/// official RU app on 2026-12-13 matched all 18 readings, so decoding and
+/// forwarding are both enabled for V1.5.
 public enum SyaiV15Experimental {
     public static let decodingEnabled = true
-    public static let forwardingEnabled = false
+    public static let forwardingEnabled = true
 
     public static func shouldForward(parseVersion: String) -> Bool {
         parseVersion != "V1.5" || forwardingEnabled
@@ -22,9 +21,9 @@ public enum SyaiV15Experimental {
 }
 
 /// Lifts a decrypted record into the raw channels `V0..V2`. V1.6 and V1.7 have
-/// hardware-verified byte-windows; V1.5 is a bench-validated experimental
-/// decode and stays read-only until the fresh-sensor comparison. Every other
-/// version throws so a plausible-but-wrong glucose never reaches the loop.
+/// hardware-verified byte-windows; V1.5 was verified against the official RU
+/// app on a fresh sensor on 2026-12-13. Every other version throws so a
+/// plausible-but-wrong glucose never reaches the loop.
 public enum SyaiFrameParser {
     public enum ParseError: Error, CustomStringConvertible {
         /// This parse version's byte-windows aren't hardware-verified,
@@ -35,7 +34,7 @@ public enum SyaiFrameParser {
             switch self {
             case .notVerified:
                 return "glucose decode is gated: this parse version's byte-windows are not "
-                    + "hardware-verified (only V1.6 and V1.7 are), so no reading "
+                    + "verified (V1.5, V1.6 and V1.7 are), so no reading "
                     + "is produced (safety gate, see SyaiFrameParser)."
             case let .shortRecord(n):
                 return "frame record too short (\(n) bytes) for the parsed fields"
@@ -57,16 +56,25 @@ public enum SyaiFrameParser {
         parseVersion != "V1.5"
     }
 
-    /// Whether this parse version's byte-windows are hardware-verified.
+    /// Whether this parse version's byte-windows are verified.
+    ///
+    /// V1.6/V1.7 are hardware-verified. V1.5 was verified against the official
+    /// RU app on a fresh sensor on 2026-12-13 (18/18 readings matched).
     public static func isVerified(parseVersion: String) -> Bool {
-        parseVersion == "V1.7" || parseVersion == "V1.6"
+        parseVersion == "V1.7" || parseVersion == "V1.6" || parseVersion == "V1.5"
     }
 
-    /// Whether this build can attempt a decode. V1.5 is supported only while
-    /// the experimental flag is on and is still not "verified".
+    /// Whether this build can attempt a decode. V1.5 still obeys the decode
+    /// gate so a future build can turn it off without touching the layouts.
     public static func isSupported(parseVersion: String) -> Bool {
-        isVerified(parseVersion: parseVersion)
-            || (parseVersion == "V1.5" && SyaiV15Experimental.decodingEnabled)
+        switch parseVersion {
+        case "V1.6", "V1.7":
+            return true
+        case "V1.5":
+            return SyaiV15Experimental.decodingEnabled
+        default:
+            return false
+        }
     }
 
     /// Connection/adoption gate. `parseVersion` maps unknown firmware to V1.5,
@@ -78,8 +86,8 @@ public enum SyaiFrameParser {
         return parse != "V1.5" || version.contains("V1.5")
     }
 
-    /// Production decode chain: verified versions first, then the experimental
-    /// V1.5 parser, then the hard "not verified" seam.
+    /// Production decode chain: verified versions first, then the V1.5 parser,
+    /// then the hard "not verified" seam.
     public static let defaultFrameParsing: SyaiFrameParsing = SyaiV17FrameParsing(
         fallback: SyaiV16FrameParsing(
             fallback: SyaiV15FrameParsing()

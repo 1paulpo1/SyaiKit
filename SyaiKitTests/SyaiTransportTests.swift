@@ -230,20 +230,19 @@ final class SyaiTransportTests: XCTestCase {
         XCTAssertEqual(SyaiFrameParser.parseVersion(forDeviceVersion: "E1.0.0(V1.5.SH2446.1)"), "V1.5")
     }
 
-    func testOnlyDecodableVersionsAreVerified() {
+    func testKnownVersionsAreVerified() {
         XCTAssertTrue(SyaiFrameParser.isVerified(parseVersion: "V1.7"))
         XCTAssertTrue(SyaiFrameParser.isVerified(parseVersion: "V1.6"))
-        XCTAssertFalse(SyaiFrameParser.isVerified(parseVersion: "V1.5"))
+        XCTAssertTrue(SyaiFrameParser.isVerified(parseVersion: "V1.5"))
     }
 
-    /// V1.5 stays on the separately gated path; `isVerified` is reserved for
-    /// the broader V1.6/V1.7 layouts.
-    func testV15IsSupportedButNotVerified() {
+    /// V1.5 is verified against the official app and still obeys the decode gate.
+    func testV15IsSupportedAndVerified() {
         XCTAssertTrue(SyaiFrameParser.isSupported(parseVersion: "V1.5"))
         XCTAssertTrue(SyaiFrameParser.isSupported(parseVersion: "V1.6"))
         XCTAssertTrue(SyaiFrameParser.isSupported(parseVersion: "V1.7"))
         XCTAssertFalse(SyaiFrameParser.isSupported(parseVersion: "V1.9"))
-        XCTAssertFalse(SyaiFrameParser.isVerified(parseVersion: "V1.5"))
+        XCTAssertTrue(SyaiFrameParser.isVerified(parseVersion: "V1.5"))
     }
 
     /// `parseVersion` falls back to V1.5 for unknown firmware, so support must
@@ -306,10 +305,10 @@ final class SyaiTransportTests: XCTestCase {
         XCTAssertEqual(v17Raw.v2, 3_600)
     }
 
-    /// V1.5 stays read-only until the fresh-sensor comparison with the official
-    /// readings; the verified V1.6/V1.7 layouts still forward.
-    func testV15ExperimentalIsReadOnlyUntilVerified() {
-        XCTAssertFalse(SyaiV15Experimental.shouldForward(parseVersion: "V1.5"))
+    /// V1.5 forwards after the fresh-sensor comparison with the official
+    /// readings matched; V1.6/V1.7 continue to forward.
+    func testV15ForwardsAfterVerification() {
+        XCTAssertTrue(SyaiV15Experimental.shouldForward(parseVersion: "V1.5"))
         XCTAssertTrue(SyaiV15Experimental.shouldForward(parseVersion: "V1.6"))
         XCTAssertTrue(SyaiV15Experimental.shouldForward(parseVersion: "V1.7"))
     }
@@ -328,11 +327,10 @@ final class SyaiTransportTests: XCTestCase {
         }
     }
 
-    /// Firmware past V1.8/V2.0 has no known profile, so pairing must refuse it.
-    func testNewerFirmwareIsNotVerified() {
+    /// Firmware past V1.8/V2.0 maps to the V1.5 fallback, so support must still
+    /// require the firmware string itself to name a known version.
+    func testNewerFirmwareIsNotSupported() {
         for version in ["E2.2.0(V1.9.SH30101.1)", "E3.1.0(V2.1.SH30101.1)", "E4.0.0(V3.0.SH30101.1)"] {
-            let parseVersion = SyaiFrameParser.parseVersion(forDeviceVersion: version)
-            XCTAssertFalse(SyaiFrameParser.isVerified(parseVersion: parseVersion), version)
             XCTAssertFalse(SyaiFrameParser.isSupported(deviceVersion: version), version)
         }
     }
