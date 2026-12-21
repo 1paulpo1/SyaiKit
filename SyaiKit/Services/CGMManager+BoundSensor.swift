@@ -46,6 +46,25 @@ public extension SyaiCGMManager {
         public var errorDescription: String? { description }
     }
 
+    /// The grid watermark to carry across a same-sensor re-adoption. Re-adopting
+    /// the same active sensor continues its sequence counter, so keeping the last
+    /// forwarded grid sequence lets ingest see and backfill the hole opened while
+    /// the sensor was faulted or disconnected. A different sensor or a new
+    /// activation must start with no watermark.
+    static func retainedGridSequence(
+        previousMAC: String?,
+        previousActivatedAt: Date?,
+        previousLastGridSequence: UInt16?,
+        adopting sensor: SyaiBoundSensor
+    ) -> UInt16? {
+        guard previousMAC == sensor.mac,
+              let previousActivatedAt,
+              let sensorActivatedAt = sensor.activatedAt,
+              previousActivatedAt == sensorActivatedAt
+        else { return nil }
+        return previousLastGridSequence
+    }
+
     /// Whether a bound sensor may be taken over, or why not.
     func adoptionBlocker(for sensor: SyaiBoundSensor) -> BoundSensorError? {
         let retired = state.sensors.history().contains { $0.mac == sensor.mac && $0.retiredAt != nil }
@@ -116,9 +135,17 @@ public extension SyaiCGMManager {
         monitor = nil
         firstConnectionFailed = false
 
+        let retainedGridSequence = Self.retainedGridSequence(
+            previousMAC: state.mac,
+            previousActivatedAt: state.activatedAt,
+            previousLastGridSequence: state.lastGridSequence,
+            adopting: sensor
+        )
         var newState = state
         newState.resetSensorSession()
+        newState.lastGridSequence = retainedGridSequence
         plausibilityGuard = SyaiPlausibilityGuard()
+        pendingBackfillFrom = nil
         newState.sensors.adopt(
             sensor.deviceInfo, keyGroup: sensor.keyGroup,
             peripheralID: nil, activatedAt: sensor.activatedAt
