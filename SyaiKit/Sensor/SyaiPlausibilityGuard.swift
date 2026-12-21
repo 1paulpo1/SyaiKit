@@ -60,11 +60,17 @@ public struct SyaiPlausibilityGuard: Sendable {
     public static let brokenCount1 = 250 // high1/low1 broken streak
     public static let shakeMinDeltaMmolL = 2.0
     public static let shakePointLimit = 30
+    /// How many consecutive one-minute record indices a shake point remains
+    /// eligible. The record index ticks once a minute, so this is a 24-hour
+    /// window: without one, 30 isolated spikes spread over days accumulated for
+    /// the whole manager lifetime and could latch a healthy sensor as broken.
+    public static let shakePointWindow = 24 * 60
 
     public private(set) var attentionReasons: Set<Reason> = []
 
     private var streaks: [Reason: Int] = [:]
     private var shakePoints: Set<UInt16> = []
+    private var shakeHighWater: UInt16 = 0
 
     /// Last fed samples for the three-point extremum test. A sequence gap
     /// (reconnect, dropped record) breaks the window rather than comparing
@@ -90,6 +96,7 @@ public struct SyaiPlausibilityGuard: Sendable {
     /// backfill that lands behind an already-fed live sample still counts.
     public mutating func record(sequence: UInt16, current: Double, glucoseMmolL: Double) -> Event? {
         guard fedSequences.insert(sequence).inserted else { return nil }
+        pruneShakePoints(through: sequence)
 
         var event: Event?
         for detector in Self.detectors {
@@ -111,12 +118,28 @@ public struct SyaiPlausibilityGuard: Sendable {
         window.append((sequence, glucoseMmolL))
         if window.count > 3 { window.removeFirst() }
         if let extremum = shakeExtremumSequence(),
+           isWithinShakeWindow(extremum),
            shakePoints.insert(extremum).inserted,
            shakePoints.count == Self.shakePointLimit, event?.level != .broken
         {
             event = Event(reason: .shake, level: .broken)
         }
         return event
+    }
+
+    /// Drop shake points older than the retention window relative to the newest
+    /// sequence seen. Sequence ticks once a minute from activation and a
+    /// 14-day sensor stays well below UInt16 wrap, so plain integer difference
+    /// is sufficient.
+    private mutating func pruneShakePoints(through sequence: UInt16) {
+        shakeHighWater = max(shakeHighWater, sequence)
+        let cutoff = Int(shakeHighWater) - Self.shakePointWindow
+        guard cutoff > 0 else { return }
+        shakePoints = shakePoints.filter { Int($0) >= cutoff }
+    }
+
+    private func isWithinShakeWindow(_ sequence: UInt16) -> Bool {
+        shakeHighWater >= sequence && Int(shakeHighWater) - Int(sequence) <= Self.shakePointWindow
     }
 
     private static let detectors: [(reason: Reason, isError: (Double, Double) -> Bool, attentionCount: Int, brokenCount: Int)] = [
