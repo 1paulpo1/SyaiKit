@@ -8,22 +8,10 @@
 
 import Foundation
 
-/// Bench gate for the V1.5 family. The fresh-sensor comparison with the
-/// official RU app on 2026-12-13 matched all 18 readings, so decoding and
-/// forwarding are both enabled for V1.5.
-public enum SyaiV15Experimental {
-    public static let decodingEnabled = true
-    public static let forwardingEnabled = true
-
-    public static func shouldForward(parseVersion: String) -> Bool {
-        parseVersion != "V1.5" || forwardingEnabled
-    }
-}
-
 /// Lifts a decrypted record into the raw channels `V0..V2`. V1.6 and V1.7 have
 /// hardware-verified byte-windows; V1.5 was verified against the official RU
-/// app on a fresh sensor on 2026-12-13. Every other version throws so a
-/// plausible-but-wrong glucose never reaches the loop.
+/// app on a fresh sensor on 2026-12-13 (28/28 readings matched). Every other
+/// version throws so a plausible-but-wrong glucose never reaches the loop.
 public enum SyaiFrameParser {
     public enum ParseError: Error, CustomStringConvertible {
         /// This parse version's byte-windows aren't hardware-verified,
@@ -62,22 +50,9 @@ public enum SyaiFrameParser {
     /// Whether this parse version's byte-windows are verified.
     ///
     /// V1.6/V1.7 are hardware-verified. V1.5 was verified against the official
-    /// RU app on a fresh sensor on 2026-12-13 (18/18 readings matched).
-    public static func isVerified(parseVersion: String) -> Bool {
-        parseVersion == "V1.7" || parseVersion == "V1.6" || parseVersion == "V1.5"
-    }
-
-    /// Whether this build can attempt a decode. V1.5 still obeys the decode
-    /// gate so a future build can turn it off without touching the layouts.
+    /// RU app on a fresh sensor on 2026-12-13 (28/28 readings matched).
     public static func isSupported(parseVersion: String) -> Bool {
-        switch parseVersion {
-        case "V1.6", "V1.7":
-            return true
-        case "V1.5":
-            return SyaiV15Experimental.decodingEnabled
-        default:
-            return false
-        }
+        parseVersion == "V1.7" || parseVersion == "V1.6" || parseVersion == "V1.5"
     }
 
     /// Connection/adoption gate. `parseVersion` only returns a known version

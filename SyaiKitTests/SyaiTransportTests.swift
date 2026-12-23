@@ -180,6 +180,21 @@ final class SyaiTransportTests: XCTestCase {
         XCTAssertEqual(raw.v1, -0.01, accuracy: 1e-9)
     }
 
+    /// Real V1.5 frame from the 2026-12-13 bench log (old sensor, seq=19863).
+    /// `d[1]` is non-zero only after ~18 hours of wear, so it catches a wrong
+    /// mixed byte order for the runtime field.
+    func testRealV15FrameWithNonZeroRuntimeHighByte() throws {
+        // [RPNFIX] seq=19863 ver=V1.5 raw=0000974d1e12a22f1033c30c src=rt
+        // v0=13072 v1=32.67 v2=1191842
+        let framed = Data(Self.hex("0000974d1e12a22f1033c30c"))
+        let raw = try SyaiFrameParser.defaultFrameParsing.rawChannels(
+            fromFramedRecord: framed, parseVersion: "V1.5"
+        )
+        XCTAssertEqual(raw.v0, 13_072)
+        XCTAssertEqual(raw.v1, 32.67, accuracy: 1e-9)
+        XCTAssertEqual(raw.v2, 1_191_842)
+    }
+
     func testV15ShortRecordIsRejected() {
         XCTAssertThrowsError(
             try SyaiV15FrameParsing().rawChannels(
@@ -232,25 +247,20 @@ final class SyaiTransportTests: XCTestCase {
         XCTAssertEqual(SyaiFrameParser.parseVersion(forDeviceVersion: "E2.2.0(V1.9.SH30101.1)"), "unknown")
     }
 
-    func testKnownVersionsAreVerified() {
-        XCTAssertTrue(SyaiFrameParser.isVerified(parseVersion: "V1.7"))
-        XCTAssertTrue(SyaiFrameParser.isVerified(parseVersion: "V1.6"))
-        XCTAssertTrue(SyaiFrameParser.isVerified(parseVersion: "V1.5"))
-    }
-
-    /// V1.5 is verified against the official app and still obeys the decode gate.
-    func testV15IsSupportedAndVerified() {
+    /// V1.5 is verified against the official app and is supported alongside
+    /// the earlier verified layouts.
+    func testSupportedParseVersions() {
         XCTAssertTrue(SyaiFrameParser.isSupported(parseVersion: "V1.5"))
         XCTAssertTrue(SyaiFrameParser.isSupported(parseVersion: "V1.6"))
         XCTAssertTrue(SyaiFrameParser.isSupported(parseVersion: "V1.7"))
         XCTAssertFalse(SyaiFrameParser.isSupported(parseVersion: "V1.9"))
-        XCTAssertTrue(SyaiFrameParser.isVerified(parseVersion: "V1.5"))
+        XCTAssertFalse(SyaiFrameParser.isSupported(parseVersion: "unknown"))
     }
 
-    /// `parseVersion` falls back to V1.5 for unknown firmware, so support must
-    /// require the actual firmware string to say V1.5. Otherwise V1.9/V2.1
-    /// would silently pass the connection gate and be decoded with V1.5.
+    /// `parseVersion` only maps explicit known firmware prefixes, so unknown
+    /// or newer firmware must be refused rather than decoded with V1.5.
     func testV15SupportRequiresExplicitV15Firmware() {
+        XCTAssertTrue(SyaiFrameParser.isSupported(deviceVersion: "V1.5.S2428.1,STDRD"))
         XCTAssertTrue(SyaiFrameParser.isSupported(deviceVersion: "E1.0.0(V1.5.SH2446.1)"))
         XCTAssertTrue(SyaiFrameParser.isSupported(deviceVersion: "E1.0.0(V1.5.SH20101.1)"))
         XCTAssertTrue(SyaiFrameParser.isSupported(deviceVersion: "x V1.6 y"))
@@ -307,14 +317,6 @@ final class SyaiTransportTests: XCTestCase {
         XCTAssertEqual(v17Raw.v2, 3_600)
     }
 
-    /// V1.5 forwards after the fresh-sensor comparison with the official
-    /// readings matched; V1.6/V1.7 continue to forward.
-    func testV15ForwardsAfterVerification() {
-        XCTAssertTrue(SyaiV15Experimental.shouldForward(parseVersion: "V1.5"))
-        XCTAssertTrue(SyaiV15Experimental.shouldForward(parseVersion: "V1.6"))
-        XCTAssertTrue(SyaiV15Experimental.shouldForward(parseVersion: "V1.7"))
-    }
-
     /// The V1.5 fallback must never become a catch-all decoder for unknown
     /// versions; only an explicit V1.5 parse version may use its layout.
     func testDefaultChainRejectsUnknownParseVersion() {
@@ -329,8 +331,7 @@ final class SyaiTransportTests: XCTestCase {
         }
     }
 
-    /// Firmware past V1.8/V2.0 maps to the V1.5 fallback, so support must still
-    /// require the firmware string itself to name a known version.
+    /// Firmware newer than the known profiles must not pass the connection gate.
     func testNewerFirmwareIsNotSupported() {
         for version in ["E2.2.0(V1.9.SH30101.1)", "E3.1.0(V2.1.SH30101.1)", "E4.0.0(V3.0.SH30101.1)"] {
             XCTAssertFalse(SyaiFrameParser.isSupported(deviceVersion: version), version)
