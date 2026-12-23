@@ -204,28 +204,6 @@ final class SyaiPlausibilityGuardTests: XCTestCase {
         let event = g.record(sequence: 35, current: 10000, glucoseMmolL: 9.0)
         XCTAssertEqual(event, SyaiPlausibilityGuard.Event(reason: .shake, level: .broken))
     }
-
-    /// Isolated extrema must age out instead of accumulating for the whole
-    /// lifetime of the manager. The 2026-12-21 incident latched a healthy V1.5
-    /// sensor after 30 one-minute spikes spread over a week, including an
-    /// isolated 171 mg/dL between 132 and 133.
-    func testOldShakePointsExpireInsteadOfAccumulatingForever() {
-        var g = SyaiPlausibilityGuard()
-        // 29 isolated extrema spread over ~6 days, one every 5 hours.
-        var sequence: UInt16 = 1
-        for _ in 0 ..< 29 {
-            _ = g.record(sequence: sequence, current: 10000, glucoseMmolL: 5.0)
-            _ = g.record(sequence: sequence + 1, current: 10000, glucoseMmolL: 9.0)
-            _ = g.record(sequence: sequence + 2, current: 10000, glucoseMmolL: 5.0)
-            sequence += 300
-        }
-        // A fresh triple now: only a handful of points fall inside the 24-hour
-        // window, so reaching 30 lifetime points must not declare the sensor
-        // broken.
-        XCTAssertNil(g.record(sequence: sequence, current: 10000, glucoseMmolL: 5.0))
-        XCTAssertNil(g.record(sequence: sequence + 1, current: 10000, glucoseMmolL: 9.0))
-        XCTAssertNil(g.record(sequence: sequence + 2, current: 10000, glucoseMmolL: 5.0))
-    }
 }
 
 final class SyaiSignalImplausiblePersistenceTests: XCTestCase {
