@@ -45,9 +45,8 @@ final class SyaiGridWatermarkRecoveryTests: XCTestCase {
         )
     }
 
-    /// The server stores activation time rounded/truncated to whole
-    /// milliseconds, while the locally persisted activation time keeps full
-    /// sub-millisecond precision.
+    /// The server stores activation time cut to whole milliseconds, while the
+    /// locally persisted activation time keeps full sub-millisecond precision.
     func testServerMillisecondTruncationStillCarriesPreviousGridWatermark() {
         let stored = Date(timeIntervalSince1970: 1_797_178_639.574_321)
         let server = Date(timeIntervalSince1970: 1_797_178_639.574)

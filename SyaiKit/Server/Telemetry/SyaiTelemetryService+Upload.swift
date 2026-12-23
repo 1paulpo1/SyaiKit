@@ -209,23 +209,10 @@ public extension SyaiEnvelopedClient {
     /// (`cgm/security/app/server`), so it uses an absolute URL; routing through `envelopedPOST(path:)`
     /// would wrongly prepend the app/server prefix and 404.
     ///
-    /// Open issue before enabling `uploadsGlucose` / forwarding (2026-12-13): this URL is pinned to
-    /// the **global** host, while the cipher session is negotiated per region
-    /// (`security/exchangeKey` on `backend.baseURL`; RU resolves to `ru.syai.com`). The upload then
-    /// sends RU-derived `cipherSecretId`/session material to `api.syai.com`, whose acceptance is
-    /// unverified. Two facts, neither conclusive:
-    /// - The route exists on the RU host too: `ru.syai.com/cgm/security/data/collect/collect/glucose/v2`
-    ///   answers 401 (unauthenticated) rather than 404.
-    /// - RU tokens are accepted on `tracking.syai.com`, but that endpoint's envelope is not the
-    ///   same session handshake, so it does not prove the global upload accepts an RU session.
-    ///
-    /// A failed upload is not silent in the logs, but it is expensive: `drain()` keeps the records
-    /// queued and backs off (30/60/120/300 s), and `device/authInfo` — the call that precedes the
-    /// upload and provides `serverDeviceId` — runs on the RU host, so a broken upload path shows up
-    /// only after a successful `authInfo`. `TODO(ru-v15)`: make this URL regional
-    /// (`backend.baseURL` + `cgm/security/data/collect/collect/glucose/v2`) or confirm cross-host
-    /// session acceptance with a real RU account, then test the first batch before enabling
-    /// forwarding.
+    /// Known gap (TODO ru-v15): this URL is pinned to the global host while the cipher session is
+    /// regional, and field uploads on the RU tenant return HTTP 401 (`AuthFailed_TokenInvalid`).
+    /// Tracked in the upload issue; make the URL regional or confirm cross-host acceptance before
+    /// relying on uploads.
     private static let uploadGlucoseURL = URL(
         string: "https://api.syai.com/cgm/security/data/collect/collect/glucose/v2"
     )!

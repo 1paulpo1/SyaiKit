@@ -60,6 +60,7 @@ public extension SyaiCGMManager {
         guard previousMAC == sensor.mac,
               let previousActivatedAt,
               let sensorActivatedAt = sensor.activatedAt,
+              // The server returns activation time cut to whole milliseconds.
               abs(previousActivatedAt.timeIntervalSince(sensorActivatedAt)) < 1
         else { return nil }
         return previousLastGridSequence
