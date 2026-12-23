@@ -43,11 +43,14 @@ public enum SyaiFrameParser {
     }
 
     /// V1.8 and V2.0 firmware parse as V1.7: the vendor's own version profiles
-    /// give both parse version V1.7 with 9-byte records.
+    /// give both parse version V1.7 with 9-byte records. Only an explicit
+    /// `V1.5.` prefix is treated as V1.5; unrecognised firmware is `unknown`
+    /// and refused instead of falling into a parser.
     public static func parseVersion(forDeviceVersion version: String) -> String {
         if version.contains("V1.7") || version.contains("V1.8.") || version.contains("V2.0.") { return "V1.7" }
         if version.contains("V1.6") { return "V1.6" }
-        return "V1.5"
+        if version.contains("V1.5.") { return "V1.5" }
+        return "unknown"
     }
 
     /// Whether the firmware accepts a coefficient write at activation. The
@@ -77,13 +80,11 @@ public enum SyaiFrameParser {
         }
     }
 
-    /// Connection/adoption gate. `parseVersion` maps unknown firmware to V1.5,
-    /// so require V1.5 to be explicit in the firmware string; unknown or newer
-    /// firmware must still be refused even though V1.5 decoding is enabled.
+    /// Connection/adoption gate. `parseVersion` only returns a known version
+    /// for an explicit firmware family, so unknown or newer firmware is
+    /// refused instead of falling into a parser.
     public static func isSupported(deviceVersion version: String) -> Bool {
-        let parse = parseVersion(forDeviceVersion: version)
-        guard isSupported(parseVersion: parse) else { return false }
-        return parse != "V1.5" || version.contains("V1.5")
+        isSupported(parseVersion: parseVersion(forDeviceVersion: version))
     }
 
     /// Production decode chain: verified versions first, then the V1.5 parser,

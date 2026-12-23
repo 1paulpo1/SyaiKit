@@ -223,11 +223,13 @@ final class SyaiTransportTests: XCTestCase {
     func testParseVersionDispatch() {
         XCTAssertEqual(SyaiFrameParser.parseVersion(forDeviceVersion: "E2.0.1(V1.7.SH22537.1)"), "V1.7")
         XCTAssertEqual(SyaiFrameParser.parseVersion(forDeviceVersion: "x V1.6 y"), "V1.6")
-        XCTAssertEqual(SyaiFrameParser.parseVersion(forDeviceVersion: "unknown"), "V1.5")
+        XCTAssertEqual(SyaiFrameParser.parseVersion(forDeviceVersion: "unknown"), "unknown")
         XCTAssertEqual(SyaiFrameParser.parseVersion(forDeviceVersion: "E2.1.0(V1.8.SH30101.1)"), "V1.7")
         XCTAssertEqual(SyaiFrameParser.parseVersion(forDeviceVersion: "E3.0.0(V2.0.SH30101.1)"), "V1.7")
+        XCTAssertEqual(SyaiFrameParser.parseVersion(forDeviceVersion: "V1.5.S2428.1,STDRD"), "V1.5")
         XCTAssertEqual(SyaiFrameParser.parseVersion(forDeviceVersion: "E1.0.0(V1.5.SH20101.1)"), "V1.5")
         XCTAssertEqual(SyaiFrameParser.parseVersion(forDeviceVersion: "E1.0.0(V1.5.SH2446.1)"), "V1.5")
+        XCTAssertEqual(SyaiFrameParser.parseVersion(forDeviceVersion: "E2.2.0(V1.9.SH30101.1)"), "unknown")
     }
 
     func testKnownVersionsAreVerified() {
