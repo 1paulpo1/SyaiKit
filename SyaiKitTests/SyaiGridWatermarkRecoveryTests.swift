@@ -45,6 +45,34 @@ final class SyaiGridWatermarkRecoveryTests: XCTestCase {
         )
     }
 
+    /// The server stores activation time rounded/truncated to whole
+    /// milliseconds, while the locally persisted activation time keeps full
+    /// sub-millisecond precision.
+    func testServerMillisecondTruncationStillCarriesPreviousGridWatermark() {
+        let stored = Date(timeIntervalSince1970: 1_797_178_639.574_321)
+        let server = Date(timeIntervalSince1970: 1_797_178_639.574)
+        XCTAssertEqual(
+            SyaiCGMManager.retainedGridSequence(
+                previousMAC: mac,
+                previousActivatedAt: stored,
+                previousLastGridSequence: 10_745,
+                adopting: sensor(activatedAt: server)
+            ),
+            10_745
+        )
+    }
+
+    func testActivationOneSecondApartGetsNoWatermark() {
+        XCTAssertNil(
+            SyaiCGMManager.retainedGridSequence(
+                previousMAC: mac,
+                previousActivatedAt: activatedAt,
+                previousLastGridSequence: 10_745,
+                adopting: sensor(activatedAt: activatedAt.addingTimeInterval(1))
+            )
+        )
+    }
+
     func testDifferentSensorGetsNoWatermark() {
         XCTAssertNil(
             SyaiCGMManager.retainedGridSequence(

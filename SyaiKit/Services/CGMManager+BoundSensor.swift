@@ -60,7 +60,7 @@ public extension SyaiCGMManager {
         guard previousMAC == sensor.mac,
               let previousActivatedAt,
               let sensorActivatedAt = sensor.activatedAt,
-              previousActivatedAt == sensorActivatedAt
+              abs(previousActivatedAt.timeIntervalSince(sensorActivatedAt)) < 1
         else { return nil }
         return previousLastGridSequence
     }
